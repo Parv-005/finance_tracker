@@ -3,6 +3,7 @@ import '../models/transaction.dart';
 import '../services/storage_service.dart';
 import '../widgets/transaction_form.dart';
 import '../widgets/pie_chart_widget.dart';
+import '../widgets/transaction_card_widget.dart';
 import 'history_screen.dart';
 import 'categories_screen.dart';
 
@@ -96,12 +97,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
     }
 
-    final totalIncome = filteredTx
+    final totalIncomeFiltered = filteredTx
         .where((t) => t.isIncome)
         .fold(0.0, (a, b) => a + b.amount);
-    final totalExpense = filteredTx
+    final totalExpenseFiltered = filteredTx
         .where((t) => !t.isIncome)
         .fold(0.0, (a, b) => a + b.amount);
+
+    final totalIncome = transactions
+        .where((t) => t.isIncome)
+        .fold(0.0, (a, b) => a + b.amount);
+    final totalExpense = transactions
+        .where((t) => !t.isIncome)
+        .fold(0.0, (a, b) => a + b.amount);
+
     final balance = totalIncome - totalExpense;
 
     Map<String, double> categoryTotals = {};
@@ -124,84 +133,88 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 10),
           const Divider(),
 
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: totalIncome),
-            duration: const Duration(seconds: 1),
-            builder: (context, value, child) {
-              return RichText(
-                text: TextSpan(
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                  text: 'Income: ',
-                  children: <TextSpan>[
-                    TextSpan(
-                      text: '₹${value.toStringAsFixed(0)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+          // TweenAnimationBuilder<double>(
+          //   tween: Tween(begin: 0, end: totalIncome),
+          //   duration: const Duration(seconds: 1),
+          //   builder: (context, value, child) {
+          //     return RichText(
+          //       text: TextSpan(
+          //         style: const TextStyle(
+          //           fontSize: 24,
+          //           fontWeight: FontWeight.bold,
+          //           color: Colors.black,
+          //         ),
+          //         text: 'Income: ',
+          //         children: <TextSpan>[
+          //           TextSpan(
+          //             text: '₹${value.toStringAsFixed(0)}',
+          //             style: TextStyle(
+          //               fontWeight: FontWeight.bold,
+          //               color: Colors.green,
+          //             ),
+          //           ),
+          //         ],
+          //       ),
+          //     );
+          //   },
+          // ),
 
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: totalExpense),
-            duration: const Duration(seconds: 1),
-            builder: (context, value, child) {
-              return RichText(
-                text: TextSpan(
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                  text: 'Expense: ',
-                  children: <TextSpan>[
-                    TextSpan(
-                      text: '₹${value.toStringAsFixed(0)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.red,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+          // TweenAnimationBuilder<double>(
+          //   tween: Tween(begin: 0, end: totalExpense),
+          //   duration: const Duration(seconds: 1),
+          //   builder: (context, value, child) {
+          //     return RichText(
+          //       text: TextSpan(
+          //         style: const TextStyle(
+          //           fontSize: 24,
+          //           fontWeight: FontWeight.bold,
+          //           color: Colors.black,
+          //         ),
+          //         text: 'Expense: ',
+          //         children: <TextSpan>[
+          //           TextSpan(
+          //             text: '₹${value.toStringAsFixed(0)}',
+          //             style: TextStyle(
+          //               fontWeight: FontWeight.bold,
+          //               color: Colors.red,
+          //             ),
+          //           ),
+          //         ],
+          //       ),
+          //     );
+          //   },
+          // ),
 
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: balance),
-            duration: const Duration(seconds: 1),
-            builder: (context, value, child) {
-              return RichText(
-                text: TextSpan(
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                  text: 'Balance: ',
-                  children: <TextSpan>[
-                    TextSpan(
-                      text: '₹${value.toStringAsFixed(0)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+          // TweenAnimationBuilder<double>(
+          //   tween: Tween(begin: 0, end: balance),
+          //   duration: const Duration(seconds: 1),
+          //   builder: (context, value, child) {
+          //     return RichText(
+          //       text: TextSpan(
+          //         style: const TextStyle(
+          //           fontSize: 24,
+          //           fontWeight: FontWeight.bold,
+          //           color: Colors.black,
+          //         ),
+          //         text: 'Balance: ',
+          //         children: <TextSpan>[
+          //           TextSpan(
+          //             text: '₹${value.toStringAsFixed(0)}',
+          //             style: TextStyle(
+          //               fontWeight: FontWeight.bold,
+          //               color: Colors.black,
+          //             ),
+          //           ),
+          //         ],
+          //       ),
+          //     );
+          //   },
+          // ),
+          BalanceCard(
+            balance: balance.toString(),
+            income: totalIncomeFiltered.toString(),
+            expense: totalExpenseFiltered.toString(),
           ),
-
           const Divider(),
           const SizedBox(height: 10),
 
@@ -211,8 +224,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final isSelected = _quickFilter == f;
               return ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isSelected ? Colors.blue : Colors.grey[300],
-                  foregroundColor: isSelected ? Colors.white : Colors.black,
+                  backgroundColor: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  foregroundColor: isSelected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 child: Text(f),
                 onPressed: () {
@@ -249,7 +262,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     margin: const EdgeInsets.only(right: 10),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.blue[100],
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -291,7 +304,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: ListTile(
                     leading: Icon(
                       tx.isIncome ? Icons.arrow_upward : Icons.arrow_downward,
-                      color: tx.isIncome ? Colors.green : Colors.red,
+                      color: tx.isIncome ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.error,
                     ),
                     title: Text(tx.description),
                     subtitle: Text(formattedDate),
@@ -312,8 +325,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildBody() {
     if (_selectedIndex == 0) return _buildDashboard();
-    if (_selectedIndex == 1)
+    if (_selectedIndex == 1) {
       return HistoryScreen(transactions: transactions, categories: categories);
+    }
     return CategoriesScreen(
       categories: categories,
       storage: storage,
@@ -349,7 +363,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Positioned.fill(
               child: GestureDetector(
                 onTap: () => setState(() => _showFabOptions = false),
-                child: Container(color: Colors.black.withOpacity(0.3)),
+                child: Container(color: Colors.black.withValues(alpha: 0.3)),
               ),
             ),
 

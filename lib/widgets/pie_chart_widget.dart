@@ -32,7 +32,7 @@ class PieChartWidget extends StatelessWidget {
 
           pieTouchData: PieTouchData(enabled: true),
         ),
-        duration: const Duration(milliseconds: 800), // animation duration
+        duration: const Duration(milliseconds: 800),
         curve: Curves.easeInOut,
       ),
     );
