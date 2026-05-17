@@ -1,28 +1,28 @@
 import 'package:flutter/material.dart';
-import '../../core/services/storage_service.dart';
-import '../dashboard/dashboard_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/providers/auth_provider.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _controller = TextEditingController();
-  final storage = StorageService();
 
   void _login() async {
     final username = _controller.text.trim();
     if (username.isNotEmpty) {
-      await storage.saveUser(username);
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => DashboardScreen(username: username)),
-      );
+      await ref.read(authProvider.notifier).login(username);
     }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -35,9 +35,31 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: _controller, decoration: const InputDecoration(labelText: "Enter Username")),
+              const Icon(Icons.account_balance_wallet,
+                  size: 64, color: Color(0xFF1565C0)),
+              const SizedBox(height: 16),
+              Text(
+                "Finance Tracker",
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 32),
+              TextField(
+                controller: _controller,
+                decoration: const InputDecoration(
+                  labelText: "Enter Username",
+                  prefixIcon: Icon(Icons.person),
+                ),
+                onSubmitted: (_) => _login(),
+              ),
               const SizedBox(height: 20),
-              ElevatedButton(onPressed: _login, child: const Text("Login")),
+              FilledButton.icon(
+                icon: const Icon(Icons.login),
+                label: const Text("Login"),
+                onPressed: _login,
+              ),
             ],
           ),
         ),

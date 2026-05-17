@@ -1,94 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
 import '../../models/transaction.dart';
-import '../../core/services/storage_service.dart';
+import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/date_utils.dart';
 import '../transactions/widgets/transaction_form.dart';
+import '../transactions/providers/transaction_provider.dart';
+import '../categories/providers/category_provider.dart';
 import '../../shared/widgets/pie_chart_widget.dart';
 import 'widgets/balance_card.dart';
 import '../transactions/screens/history_screen.dart';
 import '../categories/categories_screen.dart';
 
-import 'package:intl/intl.dart';
-
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   final String username;
   const DashboardScreen({super.key, required this.username});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
-  final storage = StorageService();
-  List<TransactionModel> transactions = [];
-  List<String> categories = [];
-
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   int _selectedIndex = 0;
   bool _showFabOptions = false;
-
-  @override
-  void initState() {
-    super.initState();
-
-    loadData();
-  }
-
-  Future<void> loadData() async {
-    final txs = await storage.loadTransactions();
-    final cats = await storage.loadCategories();
-    setState(() {
-      transactions = txs;
-      categories = cats;
-    });
-  }
+  String? _quickFilter;
 
   void _addTransaction(bool isIncome) async {
+    final categories = ref.read(categoriesProvider);
     final tx = await showDialog<TransactionModel>(
       context: context,
       builder: (_) => TransactionForm(categories: categories),
     );
     if (tx != null) {
       tx.isIncome = isIncome;
-      setState(() {
-        transactions.add(tx);
-        _showFabOptions = false;
-      });
-      storage.saveTransactions(transactions);
-    } else {
-      setState(() => _showFabOptions = false);
+      ref.read(transactionsProvider.notifier).addTransaction(tx);
     }
+    setState(() => _showFabOptions = false);
   }
 
   Widget _buildDashboard() {
-    DateTime now = DateTime.now();
-    List<TransactionModel> filteredTx = transactions;
-    if (_quickFilter != null) {
-      if (_quickFilter == "Today") {
-        filteredTx = transactions
-            .where(
-              (t) =>
-                  DateTime.parse(t.date).day == now.day &&
-                  DateTime.parse(t.date).month == now.month &&
-                  DateTime.parse(t.date).year == now.year,
-            )
-            .toList();
-      } else if (_quickFilter == "This Week") {
-        final weekStart = now.subtract(Duration(days: now.weekday - 1));
-        final weekEnd = weekStart.add(const Duration(days: 6));
-        filteredTx = transactions.where((t) {
-          final d = DateTime.parse(t.date);
-          return d.isAfter(weekStart.subtract(const Duration(days: 1))) &&
-              d.isBefore(weekEnd.add(const Duration(days: 1)));
-        }).toList();
-      } else if (_quickFilter == "This Month") {
-        filteredTx = transactions
-            .where(
-              (t) =>
-                  DateTime.parse(t.date).month == now.month &&
-                  DateTime.parse(t.date).year == now.year,
-            )
-            .toList();
-      }
-    }
+    final transactions = ref.watch(transactionsProvider);
+
+    final filteredTx = AppDateUtils.filterByQuickFilter(
+      transactions,
+      _quickFilter,
+      (tx) => DateTime.parse(tx.date),
+    );
 
     final totalIncomeFiltered = filteredTx
         .where((t) => t.isIncome)
@@ -97,20 +55,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .where((t) => !t.isIncome)
         .fold(0.0, (a, b) => a + b.amount);
 
-    final totalIncome = transactions
-        .where((t) => t.isIncome)
-        .fold(0.0, (a, b) => a + b.amount);
-    final totalExpense = transactions
-        .where((t) => !t.isIncome)
-        .fold(0.0, (a, b) => a + b.amount);
+    final notifier = ref.read(transactionsProvider.notifier);
+    final balance = notifier.balance;
 
-    final balance = totalIncome - totalExpense;
-
-    Map<String, double> categoryTotals = {};
-    for (var tx in filteredTx.where((t) => !t.isIncome)) {
-      categoryTotals[tx.category] =
-          (categoryTotals[tx.category] ?? 0) + tx.amount;
-    }
+    final categoryTotals = notifier.getCategoryTotals(transactions: filteredTx);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -119,38 +67,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           Text(
             "Hello, ${widget.username} 👋",
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context)
+                .textTheme
+                .titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
           const Divider(),
           BalanceCard(
-            balance: balance.toString(),
-            income: totalIncomeFiltered.toString(),
-            expense: totalExpenseFiltered.toString(),
+            balance: CurrencyFormatter.format(balance),
+            income: CurrencyFormatter.format(totalIncomeFiltered),
+            expense: CurrencyFormatter.format(totalExpenseFiltered),
           ),
           const Divider(),
           const SizedBox(height: 10),
-
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: ["Today", "This Week", "This Month"].map((f) {
-              final isSelected = _quickFilter == f;
+            children: ["All", "Today", "This Week", "This Month"].map((f) {
+              final isSelected = _quickFilter == f || (f == "All" && _quickFilter == null);
               return ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isSelected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  foregroundColor: isSelected ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurfaceVariant,
+                  backgroundColor: isSelected
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  foregroundColor: isSelected
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 child: Text(f),
                 onPressed: () {
-                  setState(() => _quickFilter = f);
+                  setState(() => _quickFilter = f == "All" ? null : f);
                 },
               );
             }).toList(),
           ),
           const SizedBox(height: 20),
-
           const Text(
             "Expense Breakdown",
             style: TextStyle(fontWeight: FontWeight.bold),
@@ -158,7 +109,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 10),
           PieChartWidget(transactions: filteredTx),
           const SizedBox(height: 20),
-
           const Text(
             "Categorywise Total Expense",
             style: TextStyle(fontWeight: FontWeight.bold),
@@ -174,27 +124,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   margin: const EdgeInsets.only(right: 10),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        e.key,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                      Text(e.key,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      Text("₹${e.value.toStringAsFixed(2)}"),
+                      Text(CurrencyFormatter.format(e.value)),
                     ],
                   ),
                 );
               }).toList(),
             ),
           ),
-
           const SizedBox(height: 20),
-
           const Text(
             "Recent Transactions",
             style: TextStyle(fontWeight: FontWeight.bold),
@@ -212,36 +159,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: ListTile(
                   leading: Icon(
                     tx.isIncome ? Icons.arrow_upward : Icons.arrow_downward,
-                    color: tx.isIncome ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.error,
+                    color: tx.isIncome
+                        ? Theme.of(context).colorScheme.tertiary
+                        : Theme.of(context).colorScheme.error,
                   ),
                   title: Text(tx.description),
                   subtitle: Text(formattedDate),
-                  trailing: Text("${tx.isIncome ? '+' : '-'} ₹${tx.amount}"),
+                  trailing: Text(
+                    "${tx.isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
+                  ),
                 ),
               );
             },
           ),
-
           const SizedBox(height: 20),
         ],
       ),
     );
   }
 
-  String? _quickFilter;
-
   Widget _buildBody() {
     if (_selectedIndex == 0) return _buildDashboard();
-    if (_selectedIndex == 1) {
-      return HistoryScreen(transactions: transactions, categories: categories);
-    }
-    return CategoriesScreen(
-      categories: categories,
-      storage: storage,
-      onUpdate: (newCats) {
-        setState(() => categories = newCats);
-      },
-    );
+    if (_selectedIndex == 1) return const HistoryScreen();
+    return const CategoriesScreen();
   }
 
   @override
@@ -273,7 +213,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Container(color: Colors.black.withValues(alpha: 0.3)),
               ),
             ),
-
           Positioned(
             bottom: 80,
             right: 16,
@@ -305,7 +244,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
           ),
-
           Positioned(
             bottom: 16,
             right: 16,

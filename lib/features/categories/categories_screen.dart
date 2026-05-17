@@ -1,65 +1,133 @@
 import 'package:flutter/material.dart';
-import '../../core/services/storage_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'providers/category_provider.dart';
 
-class CategoriesScreen extends StatefulWidget {
-  final List<String> categories;
-  final StorageService storage;
-  final Function(List<String>) onUpdate;
-
-  const CategoriesScreen({
-    super.key,
-    required this.categories,
-    required this.storage,
-    required this.onUpdate,
-  });
+class CategoriesScreen extends ConsumerStatefulWidget {
+  const CategoriesScreen({super.key});
 
   @override
-  State<CategoriesScreen> createState() => _CategoriesScreenState();
+  ConsumerState<CategoriesScreen> createState() => _CategoriesScreenState();
 }
 
-class _CategoriesScreenState extends State<CategoriesScreen> {
+class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   final _controller = TextEditingController();
-  late List<String> cats;
 
-  @override
-  void initState() {
-    super.initState();
-    cats = [...widget.categories];
-  }
-
-  void addCategory() {
+  void _addCategory() {
     final cat = _controller.text.trim();
-    if (cat.isNotEmpty && !cats.contains(cat)) {
-      setState(() => cats.add(cat));
-      widget.storage.saveCategories(cats);
-      widget.onUpdate(cats);
+    if (cat.isNotEmpty) {
+      ref.read(categoriesProvider.notifier).addCategory(cat);
       _controller.clear();
     }
   }
 
+  void _deleteCategory(String category) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Delete Category"),
+        content: Text('Delete "$category"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () {
+              ref.read(categoriesProvider.notifier).deleteCategory(category);
+              Navigator.pop(ctx);
+            },
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final categories = ref.watch(categoriesProvider);
+
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Expanded(
                 child: TextField(
                   controller: _controller,
-                  decoration: const InputDecoration(labelText: "New Category"),
+                  decoration: InputDecoration(
+                    labelText: "New Category",
+                    hintText: "Enter category name",
+                    prefixIcon: const Icon(Icons.category),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onSubmitted: (_) => _addCategory(),
                 ),
               ),
-            ),
-            IconButton(icon: const Icon(Icons.add), onPressed: addCategory),
-          ],
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text("Add"),
+                onPressed: _addCategory,
+              ),
+            ],
+          ),
         ),
         Expanded(
-          child: ListView.builder(
-            itemCount: cats.length,
-            itemBuilder: (_, i) => ListTile(title: Text(cats[i])),
-          ),
+          child: categories.isEmpty
+              ? const Center(
+                  child: Text(
+                    "No categories yet.\nAdd one above!",
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: categories.length,
+                  itemBuilder: (_, i) {
+                    final category = categories[i];
+                    return Dismissible(
+                      key: ValueKey(category),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        color: Colors.red,
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 20),
+                        child: const Icon(Icons.delete, color: Colors.white),
+                      ),
+                      onDismissed: (_) => _deleteCategory(category),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primaryContainer,
+                          child: Text(
+                            category[0].toUpperCase(),
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        title: Text(category),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _deleteCategory(category),
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );

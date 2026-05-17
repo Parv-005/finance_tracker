@@ -1,77 +1,131 @@
 import 'package:flutter/material.dart';
-import '../../../models/transaction.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/date_utils.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../providers/transaction_provider.dart';
+import '../../categories/providers/category_provider.dart';
 
-class HistoryScreen extends StatefulWidget {
-  final List<TransactionModel> transactions;
-  final List<String> categories;
-
-  const HistoryScreen({super.key, required this.transactions, required this.categories});
+class HistoryScreen extends ConsumerStatefulWidget {
+  const HistoryScreen({super.key});
 
   @override
-  State<HistoryScreen> createState() => _HistoryScreenState();
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen> {
-  DateTimeRange? selectedRange;
-  String? selectedCategory;
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  DateTimeRange? _selectedRange;
+  String? _selectedCategory;
+
+  Future<void> _pickDateRange() async {
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (range != null) setState(() => _selectedRange = range);
+  }
 
   @override
   Widget build(BuildContext context) {
-    var filtered = widget.transactions;
+    final transactions = ref.watch(transactionsProvider);
+    final categories = ref.watch(categoriesProvider);
 
-    if (selectedRange != null) {
-      filtered = filtered.where((t) {
-        final d = DateTime.parse(t.date);
-        return d.isAfter(selectedRange!.start.subtract(const Duration(days: 1))) &&
-               d.isBefore(selectedRange!.end.add(const Duration(days: 1)));
-      }).toList();
-    }
-
-    if (selectedCategory != null) {
-      filtered = filtered.where((t) => t.category == selectedCategory).toList();
-    }
+    var filtered = transactions;
+    filtered = AppDateUtils.filterByDateRange(
+      filtered,
+      _selectedRange,
+      (tx) => DateTime.parse(tx.date),
+    );
+    filtered = AppDateUtils.filterByCategory(
+      filtered,
+      _selectedCategory,
+      (tx) => tx.category,
+    );
 
     return Column(
       children: [
-        Row(
-          children: [
-            TextButton(
-              child: const Text("Pick Date Range"),
-              onPressed: () async {
-                final range = await showDateRangePicker(
-                  context: context,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime.now(),
-                );
-                if (range != null) setState(() => selectedRange = range);
-              },
-            ),
-            DropdownButton<String>(
-              hint: const Text("Select Category"),
-              value: selectedCategory,
-              items: widget.categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (v) => setState(() => selectedCategory = v),
-            ),
-          ],
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Row(
+            children: [
+              TextButton.icon(
+                icon: const Icon(Icons.date_range),
+                label: Text(
+                  _selectedRange != null
+                      ? '${AppDateUtils.formatDate(_selectedRange!.start)} - ${AppDateUtils.formatDate(_selectedRange!.end)}'
+                      : 'Pick Date Range',
+                ),
+                onPressed: _pickDateRange,
+              ),
+              if (_selectedRange != null)
+                IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () => setState(() => _selectedRange = null),
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButton<String>(
+                  hint: const Text("Category"),
+                  value: _selectedCategory,
+                  isExpanded: true,
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: null,
+                      child: Text('All'),
+                    ),
+                    ...categories.map(
+                      (c) => DropdownMenuItem(value: c, child: Text(c)),
+                    ),
+                  ],
+                  onChanged: (v) => setState(() => _selectedCategory = v),
+                ),
+              ),
+            ],
+          ),
         ),
         Expanded(
-          child: ListView.builder(
-            itemCount: filtered.length,
-            itemBuilder: (_, i) {
-              final tx = filtered[i];
-              final d = DateTime.parse(tx.date);
-              final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(d);
-              return ListTile(
-                title: Text(tx.description),
-                subtitle: Text(formattedDate),
-                trailing: Text("${tx.isIncome ? '+' : '-'} ₹${tx.amount}"),
-                
-              );
-            },
-          ),
-        )
+          child: filtered.isEmpty
+              ? const Center(child: Text("No transactions found"))
+              : ListView.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (_, i) {
+                    final tx = filtered[i];
+                    final d = DateTime.parse(tx.date);
+                    final formattedDate = AppDateUtils.formatDateTime(d);
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: tx.isIncome
+                              ? Theme.of(context).colorScheme.tertiaryContainer
+                              : Theme.of(context).colorScheme.errorContainer,
+                          child: Icon(
+                            tx.isIncome
+                                ? Icons.arrow_upward
+                                : Icons.arrow_downward,
+                            color: tx.isIncome
+                                ? Theme.of(context).colorScheme.tertiary
+                                : Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                        title: Text(tx.description),
+                        subtitle: Text(formattedDate),
+                        trailing: Text(
+                          "${tx.isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: tx.isIncome ? Colors.green : Colors.red,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
       ],
     );
   }

@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
-import 'core/services/storage_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/providers/auth_provider.dart';
 import 'features/auth/login_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const ProviderScope(child: MyApp()));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Finance Tracker',
@@ -21,31 +22,38 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class EntryPoint extends StatefulWidget {
+class EntryPoint extends ConsumerStatefulWidget {
   const EntryPoint({super.key});
 
   @override
-  State<EntryPoint> createState() => _EntryPointState();
+  ConsumerState<EntryPoint> createState() => _EntryPointState();
 }
 
-class _EntryPointState extends State<EntryPoint> {
-  final storage = StorageService();
-  String? username;
+class _EntryPointState extends ConsumerState<EntryPoint> {
+  bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
-    loadUser();
+    _initAuth();
   }
 
-  void loadUser() async {
-    final user = await storage.loadUser();
-    setState(() => username = user);
+  Future<void> _initAuth() async {
+    await ref.read(authProvider.notifier).loadUser();
+    if (mounted) {
+      setState(() => _initialized = true);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final username = ref.watch(authProvider);
+    if (!_initialized) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     if (username == null) return const LoginScreen();
-    return DashboardScreen(username: username!);
+    return DashboardScreen(username: username);
   }
 }
