@@ -16,6 +16,7 @@ import '../../core/utils/analytics_calculator.dart';
 import 'widgets/balance_card.dart';
 import '../transactions/screens/history_screen.dart';
 import '../categories/categories_screen.dart';
+import '../budget/budget_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   final String username;
@@ -364,7 +365,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget _buildBody() {
     if (_selectedIndex == 0) return _buildDashboard();
     if (_selectedIndex == 1) return const HistoryScreen();
-    return const CategoriesScreen();
+    if (_selectedIndex == 2) return const CategoriesScreen();
+    return const BudgetScreen();
   }
 
   @override
@@ -404,6 +406,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             icon: Icon(Icons.category_outlined),
             selectedIcon: Icon(Icons.category),
             label: "Categories",
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_outlined),
+            selectedIcon: Icon(Icons.account_balance_wallet),
+            label: "Budget",
           ),
         ],
       ),
