@@ -10,7 +10,7 @@ class StorageService {
   Future<void> saveTransactions(List<TransactionModel> txs) async {
     final prefs = await SharedPreferences.getInstance();
     final data = txs.map((t) => t.toJson()).toList();
-    prefs.setString(transactionsKey, jsonEncode(data));
+    await prefs.setString(transactionsKey, jsonEncode(data));
   }
 
   Future<List<TransactionModel>> loadTransactions() async {
@@ -25,7 +25,7 @@ class StorageService {
 
   Future<void> saveCategories(List<String> cats) async {
     final prefs = await SharedPreferences.getInstance();
-    prefs.setStringList(categoriesKey, cats);
+    await prefs.setStringList(categoriesKey, cats);
   }
 
   Future<List<String>> loadCategories() async {
@@ -35,7 +35,7 @@ class StorageService {
 
   Future<void> saveUser(String username) async {
     final prefs = await SharedPreferences.getInstance();
-    prefs.setString(userKey, username);
+    await prefs.setString(userKey, username);
   }
 
   Future<String?> loadUser() async {

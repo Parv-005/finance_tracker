@@ -17,8 +17,7 @@ class _TransactionFormState extends State<TransactionForm> {
 
   DateTime _selectedDate = DateTime.now();
   String? _selectedCategory;
-  bool _isIncome = false;
-
+  final bool _isIncome = false;
   void _submit() {
     final desc = _descController.text.trim();
     final amt = double.tryParse(_amountController.text) ?? 0;
@@ -79,7 +78,7 @@ class _TransactionFormState extends State<TransactionForm> {
                 controller: _amountController,
                 keyboardType: TextInputType.number,
                 inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
                 ],
                 decoration: InputDecoration(
                   labelText: "Amount",

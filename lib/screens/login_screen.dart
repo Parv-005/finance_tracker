@@ -17,6 +17,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final username = _controller.text.trim();
     if (username.isNotEmpty) {
       await storage.saveUser(username);
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => DashboardScreen(username: username)),

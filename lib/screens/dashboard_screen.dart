@@ -41,13 +41,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
   }
 
-  void addTransaction(TransactionModel tx) {
-    setState(() {
-      transactions.add(tx);
-    });
-    storage.saveTransactions(transactions);
-  }
-
   void _addTransaction(bool isIncome) async {
     final tx = await showDialog<TransactionModel>(
       context: context,
@@ -132,84 +125,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 10),
           const Divider(),
-
-          // TweenAnimationBuilder<double>(
-          //   tween: Tween(begin: 0, end: totalIncome),
-          //   duration: const Duration(seconds: 1),
-          //   builder: (context, value, child) {
-          //     return RichText(
-          //       text: TextSpan(
-          //         style: const TextStyle(
-          //           fontSize: 24,
-          //           fontWeight: FontWeight.bold,
-          //           color: Colors.black,
-          //         ),
-          //         text: 'Income: ',
-          //         children: <TextSpan>[
-          //           TextSpan(
-          //             text: '₹${value.toStringAsFixed(0)}',
-          //             style: TextStyle(
-          //               fontWeight: FontWeight.bold,
-          //               color: Colors.green,
-          //             ),
-          //           ),
-          //         ],
-          //       ),
-          //     );
-          //   },
-          // ),
-
-          // TweenAnimationBuilder<double>(
-          //   tween: Tween(begin: 0, end: totalExpense),
-          //   duration: const Duration(seconds: 1),
-          //   builder: (context, value, child) {
-          //     return RichText(
-          //       text: TextSpan(
-          //         style: const TextStyle(
-          //           fontSize: 24,
-          //           fontWeight: FontWeight.bold,
-          //           color: Colors.black,
-          //         ),
-          //         text: 'Expense: ',
-          //         children: <TextSpan>[
-          //           TextSpan(
-          //             text: '₹${value.toStringAsFixed(0)}',
-          //             style: TextStyle(
-          //               fontWeight: FontWeight.bold,
-          //               color: Colors.red,
-          //             ),
-          //           ),
-          //         ],
-          //       ),
-          //     );
-          //   },
-          // ),
-
-          // TweenAnimationBuilder<double>(
-          //   tween: Tween(begin: 0, end: balance),
-          //   duration: const Duration(seconds: 1),
-          //   builder: (context, value, child) {
-          //     return RichText(
-          //       text: TextSpan(
-          //         style: const TextStyle(
-          //           fontSize: 24,
-          //           fontWeight: FontWeight.bold,
-          //           color: Colors.black,
-          //         ),
-          //         text: 'Balance: ',
-          //         children: <TextSpan>[
-          //           TextSpan(
-          //             text: '₹${value.toStringAsFixed(0)}',
-          //             style: TextStyle(
-          //               fontWeight: FontWeight.bold,
-          //               color: Colors.black,
-          //             ),
-          //           ),
-          //         ],
-          //       ),
-          //     );
-          //   },
-          // ),
           BalanceCard(
             balance: balance.toString(),
             income: totalIncomeFiltered.toString(),
@@ -254,28 +169,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: categoryTotals.entries.map((e) {
-                return AnimatedOpacity(
-                  opacity: 1,
-                  duration: const Duration(milliseconds: 800),
-                  child: Container(
-                    width: 120,
-                    margin: const EdgeInsets.only(right: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          e.key,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        Text("₹${e.value.toStringAsFixed(2)}"),
-                      ],
-                    ),
+                return Container(
+                  width: 120,
+                  margin: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        e.key,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Text("₹${e.value.toStringAsFixed(2)}"),
+                    ],
                   ),
                 );
               }).toList(),
@@ -297,19 +208,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               final tx = filteredTx[filteredTx.length - 1 - i];
               final d = DateTime.parse(tx.date);
               final formattedDate = DateFormat('dd MMM yyyy').format(d);
-              return AnimatedOpacity(
-                opacity: 1,
-                duration: Duration(milliseconds: 500 + i * 100),
-                child: Card(
-                  child: ListTile(
-                    leading: Icon(
-                      tx.isIncome ? Icons.arrow_upward : Icons.arrow_downward,
-                      color: tx.isIncome ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(tx.description),
-                    subtitle: Text(formattedDate),
-                    trailing: Text("${tx.isIncome ? '+' : '-'} ₹${tx.amount}"),
+              return Card(
+                child: ListTile(
+                  leading: Icon(
+                    tx.isIncome ? Icons.arrow_upward : Icons.arrow_downward,
+                    color: tx.isIncome ? Theme.of(context).colorScheme.tertiary : Theme.of(context).colorScheme.error,
                   ),
+                  title: Text(tx.description),
+                  subtitle: Text(formattedDate),
+                  trailing: Text("${tx.isIncome ? '+' : '-'} ₹${tx.amount}"),
                 ),
               );
             },
