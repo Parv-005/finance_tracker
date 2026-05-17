@@ -174,7 +174,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 'Total Income',
                 CurrencyFormatter.format(totalIncomeFiltered),
                 Icons.arrow_upward,
-                Colors.green,
+                Theme.of(context).colorScheme.tertiary,
               ),
               const SizedBox(width: 12),
               _analyticsCard(
@@ -182,7 +182,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 'Total Expenses',
                 CurrencyFormatter.format(totalExpenseFiltered),
                 Icons.arrow_downward,
-                Colors.red,
+                Theme.of(context).colorScheme.error,
               ),
             ],
           ),
@@ -335,7 +335,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       "${tx.isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: tx.isIncome ? Colors.green : Colors.red,
+                        color: tx.isIncome
+                            ? Theme.of(context).colorScheme.tertiary
+                            : Theme.of(context).colorScheme.error,
                       ),
                     ),
                   ),
@@ -359,8 +361,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6)
+              : Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(16),
+          border: Theme.of(context).brightness == Brightness.dark
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.3),
+                )
+              : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

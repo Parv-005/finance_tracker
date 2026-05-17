@@ -362,7 +362,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           "${tx.isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: tx.isIncome ? Colors.green : Colors.red,
+                            color: tx.isIncome
+                                ? Theme.of(context).colorScheme.tertiary
+                                : Theme.of(context).colorScheme.error,
                           ),
                         ),
                       ),

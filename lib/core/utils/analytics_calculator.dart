@@ -65,7 +65,7 @@ class AnalyticsCalculator {
     return data;
   }
 
-  static List<Color> categoryColors = [
+  static List<Color> categoryColorsLight = [
     const Color(0xFF1565C0),
     const Color(0xFFE53935),
     const Color(0xFF43A047),
@@ -80,8 +80,28 @@ class AnalyticsCalculator {
     const Color(0xFFFF7043),
   ];
 
-  static Color getCategoryColor(String category, {int index = 0}) {
+  static List<Color> categoryColorsDark = [
+    const Color(0xFF90CAF9),
+    const Color(0xFFEF9A9A),
+    const Color(0xFFA5D6A7),
+    const Color(0xFFFFCC80),
+    const Color(0xFFCE93D8),
+    const Color(0xFF80DEEA),
+    const Color(0xFFF48FB1),
+    const Color(0xFF9FA8DA),
+    const Color(0xFF80CBC4),
+    const Color(0xFFEF9A9A),
+    const Color(0xFFA5D6A7),
+    const Color(0xFFFFAB91),
+  ];
+
+  static Color getCategoryColor(
+    String category, {
+    int index = 0,
+    bool isDark = false,
+  }) {
     final hash = category.hashCode.abs();
-    return categoryColors[hash % categoryColors.length];
+    final palette = isDark ? categoryColorsDark : categoryColorsLight;
+    return palette[hash % palette.length];
   }
 }

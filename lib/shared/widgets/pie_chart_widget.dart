@@ -19,6 +19,7 @@ class _PieChartWidgetState extends State<PieChartWidget> {
   Widget build(BuildContext context) {
     final data = AnalyticsCalculator.categoryBreakdown(widget.transactions);
     final total = data.values.fold(0.0, (a, b) => a + b);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (data.isEmpty) {
       return const Center(child: Text("No expenses yet"));
@@ -30,6 +31,7 @@ class _PieChartWidgetState extends State<PieChartWidget> {
       final color = AnalyticsCalculator.getCategoryColor(
         e.value.key,
         index: e.key,
+        isDark: isDark,
       );
       return PieChartSectionData(
         title: isTouched
@@ -95,6 +97,7 @@ class _PieChartWidgetState extends State<PieChartWidget> {
             final color = AnalyticsCalculator.getCategoryColor(
               e.value.key,
               index: e.key,
+              isDark: isDark,
             );
             return Row(
               mainAxisSize: MainAxisSize.min,
