@@ -5,6 +5,10 @@ import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../providers/transaction_provider.dart';
 import '../../categories/providers/category_provider.dart';
+import '../../../models/transaction.dart';
+
+enum SortField { date, amount }
+enum SortOrder { ascending, descending }
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -16,6 +20,16 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   DateTimeRange? _selectedRange;
   String? _selectedCategory;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+  SortField _sortField = SortField.date;
+  SortOrder _sortOrder = SortOrder.descending;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickDateRange() async {
     final range = await showDateRangePicker(
@@ -26,53 +40,124 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     if (range != null) setState(() => _selectedRange = range);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final transactions = ref.watch(transactionsProvider);
-    final categories = ref.watch(categoriesProvider);
+  void _clearAllFilters() {
+    setState(() {
+      _selectedRange = null;
+      _selectedCategory = null;
+      _searchQuery = '';
+      _searchController.clear();
+      _sortField = SortField.date;
+      _sortOrder = SortOrder.descending;
+    });
+  }
 
+  List<TransactionModel> _applyFilters(List<TransactionModel> transactions) {
     var filtered = transactions;
+
+    // Text search
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      filtered = filtered
+          .where((tx) => tx.description.toLowerCase().contains(query))
+          .toList();
+    }
+
+    // Date range
     filtered = AppDateUtils.filterByDateRange(
       filtered,
       _selectedRange,
       (tx) => DateTime.parse(tx.date),
     );
+
+    // Category
     filtered = AppDateUtils.filterByCategory(
       filtered,
       _selectedCategory,
       (tx) => tx.category,
     );
 
+    // Sort
+    filtered.sort((a, b) {
+      int result;
+      switch (_sortField) {
+        case SortField.date:
+          result = DateTime.parse(a.date).compareTo(DateTime.parse(b.date));
+        case SortField.amount:
+          result = a.amount.compareTo(b.amount);
+      }
+      return _sortOrder == SortOrder.ascending ? result : -result;
+    });
+
+    return filtered;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final transactions = ref.watch(transactionsProvider);
+    final categories = ref.watch(categoriesProvider);
+    final filtered = _applyFilters(transactions);
+
+    final hasActiveFilters = _searchQuery.isNotEmpty ||
+        _selectedRange != null ||
+        _selectedCategory != null ||
+        _sortField != SortField.date ||
+        _sortOrder != SortOrder.descending;
+
     return Column(
       children: [
+        // Search bar
         Padding(
-          padding: const EdgeInsets.all(8.0),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search transactions...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                    )
+                  : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+        ),
+
+        // Filter row
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
-              TextButton.icon(
-                icon: const Icon(Icons.date_range),
+              // Date range filter
+              ActionChip(
+                avatar: const Icon(Icons.date_range, size: 18),
                 label: Text(
                   _selectedRange != null
-                      ? '${AppDateUtils.formatDate(_selectedRange!.start)} - ${AppDateUtils.formatDate(_selectedRange!.end)}'
-                      : 'Pick Date Range',
+                      ? '${AppDateUtils.formatDate(_selectedRange!.start, pattern: 'dd/MM')} - ${AppDateUtils.formatDate(_selectedRange!.end, pattern: 'dd/MM')}'
+                      : 'Date',
                 ),
                 onPressed: _pickDateRange,
               ),
-              if (_selectedRange != null)
-                IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () => setState(() => _selectedRange = null),
-                ),
-              const SizedBox(width: 8),
-              Expanded(
+              // Category filter
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: DropdownButton<String>(
-                  hint: const Text("Category"),
                   value: _selectedCategory,
-                  isExpanded: true,
+                  hint: const Text("Category"),
+                  underline: const SizedBox(),
                   items: [
-                    const DropdownMenuItem<String>(
+                    const DropdownMenuItem(
                       value: null,
-                      child: Text('All'),
+                      child: Text("All Categories"),
                     ),
                     ...categories.map(
                       (c) => DropdownMenuItem(value: c, child: Text(c)),
@@ -81,23 +166,94 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   onChanged: (v) => setState(() => _selectedCategory = v),
                 ),
               ),
+              // Sort field
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: DropdownButton<SortField>(
+                  value: _sortField,
+                  underline: const SizedBox(),
+                  items: const [
+                    DropdownMenuItem(
+                      value: SortField.date,
+                      child: Text("Sort by Date"),
+                    ),
+                    DropdownMenuItem(
+                      value: SortField.amount,
+                      child: Text("Sort by Amount"),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _sortField = v);
+                  },
+                ),
+              ),
+              // Sort order toggle
+              IconButton(
+                icon: Icon(
+                  _sortOrder == SortOrder.ascending
+                      ? Icons.arrow_upward
+                      : Icons.arrow_downward,
+                ),
+                onPressed: () {
+                  setState(() {
+                    _sortOrder = _sortOrder == SortOrder.ascending
+                        ? SortOrder.descending
+                        : SortOrder.ascending;
+                  });
+                },
+                tooltip: _sortOrder == SortOrder.ascending
+                    ? 'Ascending'
+                    : 'Descending',
+              ),
+              // Clear all
+              if (hasActiveFilters)
+                TextButton.icon(
+                  icon: const Icon(Icons.clear_all, size: 18),
+                  label: const Text("Clear"),
+                  onPressed: _clearAllFilters,
+                ),
             ],
           ),
         ),
+
+        // Results count
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              Text(
+                '${filtered.length} transaction${filtered.length == 1 ? '' : 's'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+
+        // Transaction list
         Expanded(
           child: filtered.isEmpty
-              ? const Center(child: Text("No transactions found"))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.search_off,
+                          size: 48,
+                          color:
+                              Theme.of(context).colorScheme.outlineVariant),
+                      const SizedBox(height: 12),
+                      const Text("No transactions found"),
+                    ],
+                  ),
+                )
               : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   itemCount: filtered.length,
                   itemBuilder: (_, i) {
                     final tx = filtered[i];
                     final d = DateTime.parse(tx.date);
                     final formattedDate = AppDateUtils.formatDateTime(d);
                     return Card(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
+                      margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: CircleAvatar(
                           backgroundColor: tx.isIncome
@@ -110,10 +266,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             color: tx.isIncome
                                 ? Theme.of(context).colorScheme.tertiary
                                 : Theme.of(context).colorScheme.error,
+                            size: 20,
                           ),
                         ),
                         title: Text(tx.description),
-                        subtitle: Text(formattedDate),
+                        subtitle: Text(
+                          '${tx.category} • $formattedDate',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         trailing: Text(
                           "${tx.isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
                           style: TextStyle(
