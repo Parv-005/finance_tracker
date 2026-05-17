@@ -9,9 +9,9 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: BalanceCard(
-            balance: '1000.00',
-            income: '5000.00',
-            expense: '4000.00',
+            balance: '₹1000.00',
+            income: '₹5000.00',
+            expense: '₹4000.00',
           ),
         ),
       ),

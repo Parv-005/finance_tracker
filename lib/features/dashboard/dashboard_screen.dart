@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/providers/auth_provider.dart';
+import '../../core/providers/theme_provider.dart';
 import '../../models/transaction.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_utils.dart';
@@ -39,6 +41,60 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     setState(() => _showFabOptions = false);
   }
 
+  void _showThemeSelector() {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: ThemeMode.values.map((mode) {
+            final icon = switch (mode) {
+              ThemeMode.system => Icons.brightness_auto,
+              ThemeMode.light => Icons.light_mode,
+              ThemeMode.dark => Icons.dark_mode,
+            };
+            final label = switch (mode) {
+              ThemeMode.system => 'System',
+              ThemeMode.light => 'Light',
+              ThemeMode.dark => 'Dark',
+            };
+            return ListTile(
+              leading: Icon(icon),
+              title: Text(label),
+              onTap: () {
+                ref.read(themeModeProvider.notifier).setThemeMode(mode);
+                Navigator.pop(ctx);
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  void _showLogoutConfirm() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Logout"),
+        content: const Text("Are you sure you want to logout?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () {
+              ref.read(authProvider.notifier).logout();
+              Navigator.pop(ctx);
+            },
+            child: const Text("Logout"),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDashboard() {
     final transactions = ref.watch(transactionsProvider);
 
@@ -72,106 +128,135 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 .titleLarge
                 ?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 10),
-          const Divider(),
+          const SizedBox(height: 16),
           BalanceCard(
             balance: CurrencyFormatter.format(balance),
             income: CurrencyFormatter.format(totalIncomeFiltered),
             expense: CurrencyFormatter.format(totalExpenseFiltered),
           ),
-          const Divider(),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: ["All", "Today", "This Week", "This Month"].map((f) {
-              final isSelected = _quickFilter == f || (f == "All" && _quickFilter == null);
-              return ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isSelected
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.surfaceContainerHighest,
-                  foregroundColor: isSelected
-                      ? Theme.of(context).colorScheme.onPrimary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                child: Text(f),
-                onPressed: () {
-                  setState(() => _quickFilter = f == "All" ? null : f);
-                },
-              );
-            }).toList(),
-          ),
           const SizedBox(height: 20),
-          const Text(
-            "Expense Breakdown",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          PieChartWidget(transactions: filteredTx),
-          const SizedBox(height: 20),
-          const Text(
-            "Categorywise Total Expense",
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 100,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: categoryTotals.entries.map((e) {
-                return Container(
-                  width: 120,
-                  margin: const EdgeInsets.only(right: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color:
-                        Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(e.key,
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 8),
-                      Text(CurrencyFormatter.format(e.value)),
-                    ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: ["All", "Today", "This Week", "This Month"].map((f) {
+                final isSelected = _quickFilter == f ||
+                    (f == "All" && _quickFilter == null);
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(f),
+                    selected: isSelected,
+                    onSelected: (_) =>
+                        setState(() => _quickFilter = f == "All" ? null : f),
                   ),
                 );
               }).toList(),
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
+          Text(
+            "Expense Breakdown",
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          PieChartWidget(transactions: filteredTx),
+          const SizedBox(height: 24),
+          Text(
+            "Categorywise Total Expense",
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          if (categoryTotals.isEmpty)
+            const Center(child: Text("No expenses yet"))
+          else
+            SizedBox(
+              height: 100,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: categoryTotals.entries.map((e) {
+                  return Container(
+                    width: 120,
+                    margin: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(e.key,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Text(CurrencyFormatter.format(e.value)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          const SizedBox(height: 24),
+          Text(
             "Recent Transactions",
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
-          const SizedBox(height: 10),
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: filteredTx.length > 5 ? 5 : filteredTx.length,
-            itemBuilder: (_, i) {
-              final tx = filteredTx[filteredTx.length - 1 - i];
-              final d = DateTime.parse(tx.date);
-              final formattedDate = DateFormat('dd MMM yyyy').format(d);
-              return Card(
-                child: ListTile(
-                  leading: Icon(
-                    tx.isIncome ? Icons.arrow_upward : Icons.arrow_downward,
-                    color: tx.isIncome
-                        ? Theme.of(context).colorScheme.tertiary
-                        : Theme.of(context).colorScheme.error,
+          const SizedBox(height: 12),
+          if (filteredTx.isEmpty)
+            const Center(child: Text("No transactions yet"))
+          else
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filteredTx.length > 5 ? 5 : filteredTx.length,
+              itemBuilder: (_, i) {
+                final tx = filteredTx[filteredTx.length - 1 - i];
+                final d = DateTime.parse(tx.date);
+                final formattedDate = DateFormat('dd MMM yyyy').format(d);
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: tx.isIncome
+                          ? Theme.of(context).colorScheme.tertiaryContainer
+                          : Theme.of(context).colorScheme.errorContainer,
+                      child: Icon(
+                        tx.isIncome
+                            ? Icons.arrow_upward
+                            : Icons.arrow_downward,
+                        color: tx.isIncome
+                            ? Theme.of(context).colorScheme.tertiary
+                            : Theme.of(context).colorScheme.error,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(tx.description),
+                    subtitle: Text(
+                      formattedDate,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    trailing: Text(
+                      "${tx.isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: tx.isIncome ? Colors.green : Colors.red,
+                      ),
+                    ),
                   ),
-                  title: Text(tx.description),
-                  subtitle: Text(formattedDate),
-                  trailing: Text(
-                    "${tx.isIncome ? '+' : '-'} ${CurrencyFormatter.format(tx.amount)}",
-                  ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
           const SizedBox(height: 20),
         ],
       ),
@@ -187,19 +272,39 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Finance Tracker")),
+      appBar: AppBar(
+        title: const Text("Finance Tracker"),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.brightness_6),
+            onPressed: _showThemeSelector,
+            tooltip: "Theme",
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            onPressed: _showLogoutConfirm,
+            tooltip: "Logout",
+          ),
+        ],
+      ),
       body: _buildBody(),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (i) => setState(() => _selectedIndex = i),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
             label: "Dashboard",
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.history), label: "History"),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.category),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
+            label: "History",
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.category_outlined),
+            selectedIcon: Icon(Icons.category),
             label: "Categories",
           ),
         ],
@@ -226,7 +331,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       heroTag: "income",
                       icon: const Icon(Icons.arrow_upward),
                       label: const Text("Add Income"),
-                      backgroundColor: const Color.fromARGB(255, 114, 255, 119),
+                      backgroundColor:
+                          Theme.of(context).colorScheme.tertiaryContainer,
                       onPressed: () => _addTransaction(true),
                     ),
                   ),
@@ -237,7 +343,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       heroTag: "expense",
                       icon: const Icon(Icons.arrow_downward),
                       label: const Text("Add Expense"),
-                      backgroundColor: const Color.fromARGB(255, 255, 114, 127),
+                      backgroundColor:
+                          Theme.of(context).colorScheme.errorContainer,
                       onPressed: () => _addTransaction(false),
                     ),
                   ),
