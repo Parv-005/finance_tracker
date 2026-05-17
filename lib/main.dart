@@ -3,10 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/providers/auth_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/theme/app_theme.dart';
+import 'core/services/notification_service.dart';
 import 'features/auth/login_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
 
-void main() {
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService();
+});
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final notificationService = NotificationService();
+  await notificationService.initialize();
   runApp(const ProviderScope(child: MyApp()));
 }
 
@@ -40,11 +48,18 @@ class _EntryPointState extends ConsumerState<EntryPoint> {
   @override
   void initState() {
     super.initState();
-    _initAuth();
+    _initApp();
   }
 
-  Future<void> _initAuth() async {
+  Future<void> _initApp() async {
     await ref.read(authProvider.notifier).loadUser();
+    final user = ref.read(authProvider);
+    if (user != null) {
+      final notificationService = NotificationService();
+      if (await notificationService.isDailyReminderEnabled) {
+        await notificationService.scheduleDailyReminder();
+      }
+    }
     if (mounted) {
       setState(() => _initialized = true);
     }

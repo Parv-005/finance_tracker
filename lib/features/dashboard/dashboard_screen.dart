@@ -13,6 +13,8 @@ import '../categories/providers/category_provider.dart';
 import '../../shared/widgets/pie_chart_widget.dart';
 import '../../shared/widgets/monthly_trend_chart.dart';
 import '../../core/utils/analytics_calculator.dart';
+import '../../core/services/notification_service.dart';
+import '../budget/providers/budget_provider.dart';
 import 'widgets/balance_card.dart';
 import '../transactions/screens/history_screen.dart';
 import '../categories/categories_screen.dart';
@@ -40,8 +42,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (tx != null) {
       tx.isIncome = isIncome;
       ref.read(transactionsProvider.notifier).addTransaction(tx);
+
+      if (!tx.isIncome) {
+        _checkBudgetWarning(tx.category);
+      }
     }
     setState(() => _showFabOptions = false);
+  }
+
+  void _checkBudgetWarning(String category) {
+    final statuses = ref.read(budgetStatusProvider);
+    final matched = statuses.values.where(
+      (s) => s.budget.category == category && s.isWarning,
+    );
+    for (final status in matched) {
+      NotificationService().showBudgetWarning(
+        category: status.budget.category,
+        spent: status.spent,
+        limit: status.budget.monthlyLimit,
+        percentage: status.percentage,
+      );
+    }
   }
 
   void _showThemeSelector() {
@@ -95,6 +116,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  void _showSettings() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _SettingsSheet(),
     );
   }
 
@@ -381,6 +410,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             tooltip: "Theme",
           ),
           IconButton(
+            icon: const Icon(Icons.settings),
+            onPressed: _showSettings,
+            tooltip: "Settings",
+          ),
+          IconButton(
             icon: const Icon(Icons.logout),
             onPressed: _showLogoutConfirm,
             tooltip: "Logout",
@@ -467,6 +501,114 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SettingsSheet extends ConsumerStatefulWidget {
+  const _SettingsSheet();
+
+  @override
+  ConsumerState<_SettingsSheet> createState() => _SettingsSheetState();
+}
+
+class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
+  bool _dailyReminder = false;
+  bool _budgetWarning = true;
+  TimeOfDay _reminderTime = const TimeOfDay(hour: 21, minute: 0);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final service = NotificationService();
+    final daily = await service.isDailyReminderEnabled;
+    final budget = await service.isBudgetWarningEnabled;
+    final time = await service.dailyReminderTime;
+    if (mounted) {
+      setState(() {
+        _dailyReminder = daily;
+        _budgetWarning = budget;
+        _reminderTime = time;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              "Settings",
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+            SwitchListTile(
+              title: const Text("Daily Reminder"),
+              subtitle: const Text("Get reminded to track expenses"),
+              value: _dailyReminder,
+              onChanged: (v) async {
+                setState(() => _dailyReminder = v);
+                await NotificationService().setDailyReminderEnabled(v);
+              },
+            ),
+            if (_dailyReminder)
+              ListTile(
+                title: const Text("Reminder Time"),
+                subtitle: Text(_reminderTime.format(context)),
+                trailing: const Icon(Icons.access_time),
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: _reminderTime,
+                  );
+                  if (picked != null) {
+                    setState(() => _reminderTime = picked);
+                    await NotificationService()
+                        .setDailyReminderTime(picked);
+                  }
+                },
+              ),
+            const Divider(),
+            SwitchListTile(
+              title: const Text("Budget Warnings"),
+              subtitle: const Text(
+                  "Notify when spending nears budget limit"),
+              value: _budgetWarning,
+              onChanged: (v) async {
+                setState(() => _budgetWarning = v);
+                await NotificationService()
+                    .setBudgetWarningEnabled(v);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
