@@ -1,33 +1,33 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/services/storage_service.dart';
-import '../../../core/providers/storage_provider.dart';
+import '../../../core/repositories/transaction_repository.dart';
+import '../../../core/providers/repository_providers.dart';
 import '../../../models/transaction.dart';
 
 class TransactionsNotifier extends StateNotifier<List<TransactionModel>> {
-  final StorageService _storage;
+  final TransactionRepository _repository;
 
-  TransactionsNotifier(this._storage) : super([]) {
+  TransactionsNotifier(this._repository) : super([]) {
     _load();
   }
 
   Future<void> _load() async {
-    final txs = await _storage.loadTransactions();
+    final txs = await _repository.getAll();
     state = txs;
   }
 
   Future<void> addTransaction(TransactionModel tx) async {
     state = [...state, tx];
-    await _storage.saveTransactions(state);
+    await _repository.saveAll(state);
   }
 
   Future<void> deleteTransaction(String id) async {
     state = state.where((tx) => tx.id != id).toList();
-    await _storage.saveTransactions(state);
+    await _repository.saveAll(state);
   }
 
   Future<void> updateTransaction(TransactionModel updatedTx) async {
     state = state.map((tx) => tx.id == updatedTx.id ? updatedTx : tx).toList();
-    await _storage.saveTransactions(state);
+    await _repository.saveAll(state);
   }
 
   double get totalIncome {
@@ -65,5 +65,5 @@ class TransactionsNotifier extends StateNotifier<List<TransactionModel>> {
 
 final transactionsProvider =
     StateNotifierProvider<TransactionsNotifier, List<TransactionModel>>((ref) {
-  return TransactionsNotifier(ref.watch(storageServiceProvider));
+  return TransactionsNotifier(ref.watch(transactionRepositoryProvider));
 });
