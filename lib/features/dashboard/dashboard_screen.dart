@@ -11,6 +11,8 @@ import '../transactions/widgets/transaction_form.dart';
 import '../transactions/providers/transaction_provider.dart';
 import '../categories/providers/category_provider.dart';
 import '../../shared/widgets/pie_chart_widget.dart';
+import '../../shared/widgets/monthly_trend_chart.dart';
+import '../../core/utils/analytics_calculator.dart';
 import 'widgets/balance_card.dart';
 import '../transactions/screens/history_screen.dart';
 import '../categories/categories_screen.dart';
@@ -135,6 +137,49 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             expense: CurrencyFormatter.format(totalExpenseFiltered),
           ),
           const SizedBox(height: 20),
+          Row(
+            children: [
+              _analyticsCard(
+                context,
+                'Total Income',
+                CurrencyFormatter.format(totalIncomeFiltered),
+                Icons.arrow_upward,
+                Colors.green,
+              ),
+              const SizedBox(width: 12),
+              _analyticsCard(
+                context,
+                'Total Expenses',
+                CurrencyFormatter.format(totalExpenseFiltered),
+                Icons.arrow_downward,
+                Colors.red,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (filteredTx.isNotEmpty)
+            Row(
+              children: [
+                _analyticsCard(
+                  context,
+                  'Avg. Expense',
+                  CurrencyFormatter.format(
+                    AnalyticsCalculator.averageSpending(filteredTx),
+                  ),
+                  Icons.trending_up,
+                  Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 12),
+                _analyticsCard(
+                  context,
+                  'Top Category',
+                  AnalyticsCalculator.highestSpendingCategory(filteredTx),
+                  Icons.star,
+                  Theme.of(context).colorScheme.tertiary,
+                ),
+              ],
+            ),
+          const SizedBox(height: 20),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -163,6 +208,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           ),
           const SizedBox(height: 12),
           PieChartWidget(transactions: filteredTx),
+          const SizedBox(height: 24),
+          Text(
+            "Monthly Trend",
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          MonthlyTrendChart(transactions: filteredTx),
           const SizedBox(height: 24),
           Text(
             "Categorywise Total Expense",
@@ -259,6 +314,49 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
           const SizedBox(height: 20),
         ],
+      ),
+    );
+  }
+
+  Widget _analyticsCard(
+    BuildContext context,
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+            ),
+          ],
+        ),
       ),
     );
   }
