@@ -18,11 +18,40 @@ class _TransactionFormState extends State<TransactionForm> {
   DateTime _selectedDate = DateTime.now();
   String? _selectedCategory;
   final bool _isIncome = false;
+
+  String? _descriptionError;
+  String? _amountError;
+  String? _categoryError;
+
+  String? _validateDescription(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Description is required';
+    if (text.length < 2) return 'Description too short (min 2 chars)';
+    if (text.length > 100) return 'Description too long (max 100 chars)';
+    return null;
+  }
+
+  String? _validateAmount(String? value) {
+    final amt = double.tryParse(value ?? '');
+    if (amt == null) return 'Enter a valid number';
+    if (amt <= 0) return 'Amount must be greater than 0';
+    if (amt > 999999999) return 'Amount too large';
+    return null;
+  }
+
   void _submit() {
     final desc = _descController.text.trim();
     final amt = double.tryParse(_amountController.text) ?? 0;
 
-    if (desc.isNotEmpty && amt > 0 && _selectedCategory != null) {
+    setState(() {
+      _descriptionError = _validateDescription(desc);
+      _amountError = _validateAmount(_amountController.text);
+      _categoryError = _selectedCategory == null ? 'Select a category' : null;
+    });
+
+    if (_descriptionError == null &&
+        _amountError == null &&
+        _categoryError == null) {
       final tx = TransactionModel(
         description: desc,
         amount: amt,
@@ -31,10 +60,6 @@ class _TransactionFormState extends State<TransactionForm> {
         date: _selectedDate.toString(),
       );
       Navigator.pop(context, tx);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all fields correctly")),
-      );
     }
   }
 
@@ -66,6 +91,7 @@ class _TransactionFormState extends State<TransactionForm> {
                 decoration: InputDecoration(
                   labelText: "Description",
                   prefixIcon: const Icon(Icons.description),
+                  errorText: _descriptionError,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -83,6 +109,7 @@ class _TransactionFormState extends State<TransactionForm> {
                 decoration: InputDecoration(
                   labelText: "Amount",
                   prefixIcon: const Icon(Icons.currency_rupee),
+                  errorText: _amountError,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -96,10 +123,16 @@ class _TransactionFormState extends State<TransactionForm> {
                 items: widget.categories
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) => setState(() => _selectedCategory = v),
+                onChanged: (v) {
+                  setState(() {
+                    _selectedCategory = v;
+                    _categoryError = null;
+                  });
+                },
                 decoration: InputDecoration(
                   labelText: "Category",
                   prefixIcon: const Icon(Icons.category),
+                  errorText: _categoryError,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
