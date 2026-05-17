@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/csv_exporter.dart';
+import '../../../core/utils/pdf_exporter.dart';
 import '../providers/transaction_provider.dart';
 import '../../categories/providers/category_provider.dart';
 import '../../../models/transaction.dart';
@@ -49,6 +52,81 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       _sortField = SortField.date;
       _sortOrder = SortOrder.descending;
     });
+  }
+
+  void _showExportOptions(List<TransactionModel> transactions) {
+    if (transactions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("No transactions to export")),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                "Export Transactions",
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.table_chart),
+              title: const Text("Export as CSV"),
+              subtitle: const Text("Open in spreadsheet apps"),
+              onTap: () {
+                Navigator.pop(ctx);
+                _exportCsv(transactions);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf),
+              title: const Text("Export as PDF"),
+              subtitle: const Text("Formatted report document"),
+              onTap: () {
+                Navigator.pop(ctx);
+                _exportPdf(transactions);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportCsv(List<TransactionModel> transactions) async {
+    try {
+      final path = await CsvExporter.export(transactions);
+      await Share.shareXFiles([XFile(path)], text: 'Finance Tracker Report');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Export failed: $e")),
+        );
+      }
+    }
+  }
+
+  Future<void> _exportPdf(List<TransactionModel> transactions) async {
+    try {
+      final path = await PdfExporter.export(transactions);
+      await Share.shareXFiles([XFile(path)], text: 'Finance Tracker Report');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Export failed: $e")),
+        );
+      }
+    }
   }
 
   List<TransactionModel> _applyFilters(List<TransactionModel> transactions) {
@@ -212,6 +290,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   label: const Text("Clear"),
                   onPressed: _clearAllFilters,
                 ),
+              // Export
+              IconButton(
+                icon: const Icon(Icons.file_download),
+                onPressed: () => _showExportOptions(filtered),
+                tooltip: "Export",
+              ),
             ],
           ),
         ),
