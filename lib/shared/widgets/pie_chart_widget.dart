@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import '../models/transaction.dart';
+import '../../models/transaction.dart';
 
 class PieChartWidget extends StatelessWidget {
   final List<TransactionModel> transactions;

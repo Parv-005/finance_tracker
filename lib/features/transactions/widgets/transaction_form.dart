@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../models/transaction.dart';
+import '../../../models/transaction.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 

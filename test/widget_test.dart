@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:finance_tracker/widgets/transaction_card_widget.dart';
+import 'package:finance_tracker/features/dashboard/widgets/balance_card.dart';
 
 void main() {
   testWidgets('BalanceCard renders correctly', (WidgetTester tester) async {

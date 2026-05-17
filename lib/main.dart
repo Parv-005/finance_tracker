@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'services/storage_service.dart';
-import 'screens/login_screen.dart';
-import 'screens/dashboard_screen.dart';
+import 'core/services/storage_service.dart';
+import 'features/auth/login_screen.dart';
+import 'features/dashboard/dashboard_screen.dart';
 
 void main() {
   runApp(const MyApp());

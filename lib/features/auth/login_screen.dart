@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../services/storage_service.dart';
-import 'dashboard_screen.dart';
+import '../../core/services/storage_service.dart';
+import '../dashboard/dashboard_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../services/storage_service.dart';
+import '../../core/services/storage_service.dart';
 
 class CategoriesScreen extends StatefulWidget {
   final List<String> categories;

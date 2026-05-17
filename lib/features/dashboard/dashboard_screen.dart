@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import '../models/transaction.dart';
-import '../services/storage_service.dart';
-import '../widgets/transaction_form.dart';
-import '../widgets/pie_chart_widget.dart';
-import '../widgets/transaction_card_widget.dart';
-import 'history_screen.dart';
-import 'categories_screen.dart';
+import '../../models/transaction.dart';
+import '../../core/services/storage_service.dart';
+import '../transactions/widgets/transaction_form.dart';
+import '../../shared/widgets/pie_chart_widget.dart';
+import 'widgets/balance_card.dart';
+import '../transactions/screens/history_screen.dart';
+import '../categories/categories_screen.dart';
 
 import 'package:intl/intl.dart';
 
